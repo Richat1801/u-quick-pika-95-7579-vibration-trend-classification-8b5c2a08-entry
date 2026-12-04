@@ -148,7 +148,12 @@ def _grid_step(ct, z):
 
 
 def _hinge(ct, z, l0):
-    """Constant l0 then linear, O(N) via prefix sums. Returns (sse, j, b)."""
+    """Constant l0 then linear, O(N) via prefix sums. Returns (sse, j, b).
+
+    The post-segment slope and SSE for every candidate breakpoint are
+    recovered from five prefix sums (t, t^2, z, z^2, t*z), so the whole
+    grid costs one linear pass instead of one quadratic pass.
+    """
     n = len(z)
     if n < 12:
         return None
@@ -399,9 +404,10 @@ def classify(t, v):
         if hv is None or hl is None:
             return "no_change", None
         tau = (ct[hv[1]] + ct[hl[1]]) / 2.0
-        # two-line model on the raw log series (same breakpoint search as
-        # the shape test); a genuine rise beats both a constant and a
-        # single linear model, a drift does not.
+        # A genuine rise beats both a constant and a single linear model
+        # with a two-line fit; a slow drift does not, because one line
+        # already fits it.  This is the drift guard: without it a steady
+        # drift would be reported as a rise.
         sse_tl, _jt = _two_line_breakpoint(ct, cy)
         bic_tl = _bic(N, sse_tl, 5)
         if bic_const - bic_tl < 10 or bic_lin - bic_tl < 10:
